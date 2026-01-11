@@ -2,25 +2,33 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>슈퍼 점프: 2인용 숲속 대모험</title>
+    <title>슈퍼 점프: 2인 아이템 마스터</title>
     <style>
         body { margin: 0; background-color: #111; display: flex; justify-content: center; align-items: center; height: 100vh; color: white; font-family: 'Malgun Gothic', sans-serif; overflow: hidden; }
-        #game-wrapper { position: relative; width: 900px; height: 450px; }
+        #game-wrapper { position: relative; width: 900px; height: 500px; }
         canvas { background-color: #87CEEB; border: 5px solid #8B4513; border-radius: 15px; display: block; }
         
-        /* 오버레이 메뉴 스타일 */
-        .screen { position: absolute; top: 0; left: 0; width: 900px; height: 450px; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 15px; z-index: 100; }
+        .screen { position: absolute; top: 0; left: 0; width: 900px; height: 500px; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 15px; z-index: 100; }
         .hidden { display: none !important; }
         
-        h1 { color: #39ff14; text-shadow: 0 0 10px #39ff14; margin-bottom: 20px; font-size: 40px; }
         .btn { width: 250px; padding: 12px; margin: 8px; background: #8B4513; border: 2px solid #fff; color: white; cursor: pointer; font-weight: bold; font-size: 18px; border-radius: 8px; }
         .btn:hover { background: #A0522D; }
         
-        /* 2인용 UI 패널 */
+        /* 상점 UI */
+        .shop-score-board { position: absolute; top: 30px; font-size: 28px; color: #FFD700; font-weight: bold; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); border: 2px solid #FFD700; padding: 5px 20px; border-radius: 50px; background: rgba(0,0,0,0.3); }
+        .shop-container { width: 85%; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 50px; }
+        .shop-item { background: #333; padding: 10px; border-radius: 10px; border: 1px solid #555; text-align: center; }
+        .price { color: #FFD700; font-size: 14px; }
+
+        /* [개선된 인벤토리 UI] */
+        .inventory-panel { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 20px; background: rgba(0,0,0,0.6); padding: 10px 30px; border-radius: 15px; border: 2px solid #555; font-size: 14px; }
+        .inv-slot { text-align: center; min-width: 80px; }
+        .key-hint { display: block; font-weight: bold; font-size: 11px; margin-top: 3px; }
+        .p1-key { color: #FF007F; } /* P1 키 색상 */
+        .p2-key { color: #00eaff; } /* P2 키 색상 */
+
         .ui-panel { position: absolute; top: 10px; width: 100%; display: flex; justify-content: space-around; font-size: 18px; font-weight: bold; z-index: 50; text-shadow: 2px 2px 2px #000; }
-        .p1-info { color: #FF007F; }
-        .p2-info { color: #00eaff; }
-        .total-score { color: #FFD700; font-size: 22px; }
+        .p1-info { color: #FF007F; } .p2-info { color: #00eaff; } .total-score { color: #FFD700; }
     </style>
 </head>
 <body>
@@ -28,8 +36,27 @@
 <div id="game-wrapper">
     <div class="ui-panel">
         <div class="p1-info">P1(원): <span id="p1_hp"></span> | <span id="p1_sc">0</span></div>
-        <div class="total-score">누적 점수: <span id="totalPoints">0</span></div>
+        <div class="total-score">💰 <span id="totalPoints">0</span></div>
         <div class="p2-info">P2(사각): <span id="p2_hp"></span> | <span id="p2_sc">0</span></div>
+    </div>
+
+    <div id="inventoryUI" class="inventory-panel hidden">
+        <div class="inv-slot">
+            🛡️무적: <span id="inv_invinc" style="color:#39ff14; font-weight:bold;">0</span>
+            <span class="key-hint"><span class="p1-key">P1:[X]</span> <span class="p2-key">P2:[1]</span></span>
+        </div>
+        <div class="inv-slot">
+            ✖2점수: <span id="inv_double" style="color:#39ff14; font-weight:bold;">0</span>
+            <span class="key-hint"><span class="p1-key">P1:[Z]</span> <span class="p2-key">P2:[2]</span></span>
+        </div>
+        <div class="inv-slot">
+            👼날개: <span id="inv_wing" style="color:#39ff14; font-weight:bold;">0</span>
+            <span class="key-hint"><span class="p1-key">P1:[C]</span> <span class="p2-key">P2:[3]</span></span>
+        </div>
+        <div class="inv-slot">
+            ❤️하트: <span id="inv_life" style="color:#39ff14; font-weight:bold;">0</span>
+            <span class="key-hint"><span class="p1-key">P1:[V]</span> <span class="p2-key">P2:[0]</span></span>
+        </div>
     </div>
     
     <canvas id="gameCanvas"></canvas>
@@ -41,22 +68,28 @@
         <button class="btn" onclick="openScreen('guideMenu')">조작법 설명</button>
     </div>
 
-    <div id="gameOverMenu" class="screen hidden">
-        <h2 style="color:#ff4444; font-size:40px;">GAME OVER</h2>
-        <p id="finalResults" style="text-align:center; font-size:18px;"></p>
-        <button id="reviveBtn" class="btn" onclick="reviveGame()">부활하기 (50점 소모)</button>
-        <button class="btn" onclick="openScreen('mainMenu')">메인 화면으로</button>
+    <div id="shopMenu" class="screen hidden">
+        <div class="shop-score-board">현재 보유 점수: <span id="shopTotalPoints">0</span> 💰</div>
+        <h1 style="margin-top: 60px;">🛒 상점</h1>
+        <div class="shop-container">
+            <div class="shop-item">🛡️ 30초 무적<br><span class="price">1000점</span><br><button class="btn" style="width:100px; font-size:12px;" onclick="buyItem('invinc', 1000)">구매</button></div>
+            <div class="shop-item">✖2 점수배수<br><span class="price">500점</span><br><button class="btn" style="width:100px; font-size:12px;" onclick="buyItem('double', 500)">구매</button></div>
+            <div class="shop-item">👼 날개부츠<br><span class="price">550점</span><br><button class="btn" style="width:100px; font-size:12px;" onclick="buyItem('wing', 550)">구매</button></div>
+            <div class="shop-item">❤️ 하트+3<br><span class="price">500점</span><br><button class="btn" style="width:100px; font-size:12px;" onclick="buyItem('life', 500)">구매</button></div>
+        </div>
+        <button class="btn" onclick="openScreen('mainMenu')">메인으로 돌아가기</button>
     </div>
 
-    <div id="shopMenu" class="screen hidden">
-        <h1>🛒 상점</h1>
-        <p>점수를 모아 아이템을 구매하세요!</p>
-        <button class="btn" onclick="openScreen('mainMenu')">돌아가기</button>
+    <div id="gameOverMenu" class="screen hidden">
+        <h2 style="color:#ff4444; font-size:40px;">GAME OVER</h2>
+        <p id="finalResults"></p>
+        <button class="btn" onclick="openScreen('mainMenu')">메인으로 가기</button>
     </div>
+
     <div id="guideMenu" class="screen hidden">
         <h1>📖 조작법</h1>
-        <p><b>플레이어 1 (원):</b> 마우스 클릭으로 점프<br>
-        <b>플레이어 2 (사각):</b> 키보드 윗방향키(↑)로 점프</p>
+        <p><b>P1(원):</b> 마우스클릭(점프) / X,Z,C,V(아이템)<br>
+        <b>P2(사각):</b> ↑방향키(점프) / 1,2,3,0(아이템)</p>
         <button class="btn" onclick="openScreen('mainMenu')">돌아가기</button>
     </div>
 </div>
@@ -67,183 +100,157 @@
     canvas.width = 900; canvas.height = 400;
 
     let totalScore = parseInt(localStorage.getItem('myForestScore_2P')) || 0;
-    document.getElementById('totalPoints').innerText = totalScore;
+    let inventory = JSON.parse(localStorage.getItem('myInventory')) || { invinc: 0, double: 0, wing: 0, life: 0 };
 
-    let isRunning = false, frame, gameSpeed, level;
+    function syncData() {
+        localStorage.setItem('myForestScore_2P', totalScore);
+        localStorage.setItem('myInventory', JSON.stringify(inventory));
+        document.getElementById('totalPoints').innerText = totalScore;
+        document.getElementById('shopTotalPoints').innerText = totalScore;
+        document.getElementById('inv_invinc').innerText = inventory.invinc;
+        document.getElementById('inv_double').innerText = inventory.double;
+        document.getElementById('inv_wing').innerText = inventory.wing;
+        document.getElementById('inv_life').innerText = inventory.life;
+    }
+    syncData();
+
+    let isRunning = false, frame, gameSpeed;
     let obstacles = [], items = [], clouds = [], trees = [];
+    let invincTimer = 0, doubleTimer = 0, wingTimer = 0;
 
-    // [플레이어 설정]
-    const p1 = { x: 100, y: 250, r: 20, dy: 0, jump: 13, g: 0.7, grounded: false, hp: 3, score: 0, alive: true, shield: 0, dest: 0 };
-    const p2 = { x: 150, y: 250, w: 40, h: 40, dy: 0, jump: 13, g: 0.7, grounded: false, hp: 3, score: 0, alive: true, shield: 0, dest: 0 };
+    const p1 = { x: 100, y: 250, r: 20, dy: 0, jump: 13, g: 0.7, grounded: false, hp: 3, score: 0, alive: true, jCnt: 0 };
+    const p2 = { x: 150, y: 250, w: 40, h: 40, dy: 0, jump: 13, g: 0.7, grounded: false, hp: 3, score: 0, alive: true, jCnt: 0 };
 
     function openScreen(id) {
         document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+        document.getElementById('inventoryUI').classList.add('hidden');
         if (id) document.getElementById(id).classList.remove('hidden');
+        syncData();
+    }
+
+    function buyItem(type, price) {
+        if (totalScore >= price) {
+            totalScore -= price;
+            inventory[type]++;
+            syncData();
+        } else { alert("점수가 부족합니다!"); }
     }
 
     function startGame() {
         openScreen(null);
-        isRunning = true;
-        frame = 0; gameSpeed = 6; level = 1;
-        
-        p1.hp = 3; p1.score = 0; p1.alive = true; p1.y = 300; p1.shield = 0; p1.dest = 0;
-        p2.hp = 3; p2.score = 0; p2.alive = true; p2.y = 300; p2.shield = 0; p2.dest = 0;
-        
+        document.getElementById('inventoryUI').classList.remove('hidden');
+        isRunning = true; frame = 0; gameSpeed = 6;
+        invincTimer = 0; doubleTimer = 0; wingTimer = 0;
+        p1.hp = 3; p1.score = 0; p1.alive = true; p1.y = 300;
+        p2.hp = 3; p2.score = 0; p2.alive = true; p2.y = 300;
         obstacles = []; items = [];
-        clouds = []; for(let i=0; i<4; i++) clouds.push({x: Math.random()*900, y: 50+Math.random()*50, s: 0.5+Math.random()});
+        clouds = []; for(let i=0; i<4; i++) clouds.push({x: Math.random()*900, y: 50, s: 0.5+Math.random()});
         trees = []; for(let i=0; i<6; i++) trees.push({x: i*200});
-
-        updateUI();
-        requestAnimationFrame(update);
+        updateUI(); requestAnimationFrame(update);
     }
 
     function updateUI() {
-        document.getElementById('p1_hp').innerText = p1.alive ? "❤️".repeat(p1.hp) : "사망";
-        document.getElementById('p2_hp').innerText = p2.alive ? "❤️".repeat(p2.hp) : "사망";
+        document.getElementById('p1_hp').innerText = p1.alive ? "❤️".repeat(Math.max(0, p1.hp)) : "사망";
+        document.getElementById('p2_hp').innerText = p2.alive ? "❤️".repeat(Math.max(0, p2.hp)) : "사망";
         document.getElementById('p1_sc').innerText = p1.score;
         document.getElementById('p2_sc').innerText = p2.score;
-        document.getElementById('totalPoints').innerText = totalScore;
-    }
-
-    
-
-    function drawScene() {
-        ctx.fillStyle = "#87CEEB"; ctx.fillRect(0, 0, 900, 450); // 하늘
-        ctx.fillStyle = "white"; // 구름
-        clouds.forEach(c => {
-            c.x -= 0.5; if(c.x < -100) c.x = 950;
-            ctx.beginPath(); ctx.arc(c.x, c.y, 25*c.s, 0, Math.PI*2); ctx.fill();
-        });
-        trees.forEach(t => { // 나무
-            t.x -= 1.5; if(t.x < -100) t.x = 1100;
-            ctx.fillStyle = "#8B4513"; ctx.fillRect(t.x+20, 300, 10, 50);
-            ctx.fillStyle = "#228B22"; ctx.beginPath(); ctx.moveTo(t.x, 300); ctx.lineTo(t.x+25, 240); ctx.lineTo(t.x+50, 300); ctx.fill();
-        });
-        ctx.fillStyle = "#228B22"; ctx.fillRect(0, 350, 900, 100); // 땅
-    }
-
-    function checkCollision(p, obj, isCircle) {
-        if (!p.alive) return false;
-        let pX = isCircle ? p.x : p.x + p.w / 2;
-        let pY = isCircle ? p.y : p.y + p.h / 2;
-        let pR = isCircle ? p.r : p.w / 2;
-
-        let closestX = Math.max(obj.x, Math.min(pX, obj.x + (obj.w || 0)));
-        let closestY = Math.max(obj.y, Math.min(pY, obj.y + (obj.h || 0)));
-        if (obj.r) { // 원형 아이템인 경우
-            let dist = Math.sqrt((pX - obj.x)**2 + (pY - obj.y)**2);
-            return dist < pR + obj.r;
-        }
-        let dist = Math.sqrt((pX - closestX)**2 + (pY - closestY)**2);
-        return dist < pR;
+        syncData();
     }
 
     function update() {
-        if (!isRunning) return;
-        frame++;
-        drawScene();
+        if (!isRunning) return; frame++;
+        ctx.fillStyle = "#87CEEB"; ctx.fillRect(0, 0, 900, 400);
+        ctx.fillStyle = "white"; clouds.forEach(c => { c.x -= 0.5; if(c.x < -100) c.x = 950; ctx.beginPath(); ctx.arc(c.x, c.y, 25*c.s, 0, Math.PI*2); ctx.fill(); });
+        trees.forEach(t => { t.x -= 1.5; if(t.x < -100) t.x = 1100; ctx.fillStyle = "#8B4513"; ctx.fillRect(t.x+20, 300, 10, 50); ctx.fillStyle = "#228B22"; ctx.beginPath(); ctx.moveTo(t.x, 300); ctx.lineTo(t.x+25, 240); ctx.lineTo(t.x+50, 300); ctx.fill(); });
+        ctx.fillStyle = "#228B22"; ctx.fillRect(0, 350, 900, 100);
 
-        // [플레이어 물리 및 상태]
+        if(invincTimer > 0) invincTimer--;
+        if(doubleTimer > 0) doubleTimer--;
+        if(wingTimer > 0) wingTimer--;
+
+        // 효과 텍스트
+        ctx.fillStyle = "black"; ctx.font = "14px sans-serif";
+        if(invincTimer > 0) ctx.fillText(`🛡️ 무적: ${Math.ceil(invincTimer/60)}s`, 20, 80);
+        if(doubleTimer > 0) ctx.fillText(`✖2 배수: ${Math.ceil(doubleTimer/60)}s`, 20, 100);
+        if(wingTimer > 0) ctx.fillText(`👼 날개: ${Math.ceil(wingTimer/60)}s`, 20, 120);
+
         [p1, p2].forEach(p => {
             if (!p.alive) return;
-            if (p.shield > 0) p.shield--;
-            if (p.dest > 0) p.dest--;
-
-            p.dy += p.g;
-            p.y += p.dy;
+            p.dy += p.g; p.y += p.dy;
             let floor = 350 - (p.r || p.h);
-            if (p.y > floor) { p.y = floor; p.dy = 0; p.grounded = true; } else { p.grounded = false; }
-
-            // 그리기
+            if (p.y > floor) { p.y = floor; p.dy = 0; p.grounded = true; p.jCnt = 0; } else { p.grounded = false; }
             ctx.beginPath();
-            if (p === p1) { // P1: 원
-                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                ctx.fillStyle = (p.shield > 0 || p.dest > 0) ? "#fff" : "#FF007F";
-            } else { // P2: 사각
-                ctx.rect(p.x, p.y, p.w, p.h);
-                ctx.fillStyle = (p.shield > 0 || p.dest > 0) ? "#fff" : "#00eaff";
-            }
-            if (p.dest > 0) { ctx.shadowBlur = 15; ctx.shadowColor = "#9370DB"; }
-            ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = "white"; ctx.lineWidth = 2; ctx.stroke();
+            if (p === p1) { ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fillStyle = (invincTimer > 0 && frame % 10 < 5) ? "#fff" : "#FF007F"; }
+            else { ctx.rect(p.x, p.y, p.w, p.h); ctx.fillStyle = (invincTimer > 0 && frame % 10 < 5) ? "#fff" : "#00eaff"; }
+            ctx.fill(); ctx.strokeStyle = "white"; ctx.stroke();
         });
 
-        // [장애물]
         if (frame % 100 === 0) obstacles.push({ x: 950, y: 315, w: 30, h: 35 });
         obstacles.forEach((obs, i) => {
-            obs.x -= gameSpeed;
-            ctx.fillStyle = "#5D4037"; ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
-
+            obs.x -= gameSpeed; ctx.fillStyle = "#5D4037"; ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
             [p1, p2].forEach(p => {
-                if (checkCollision(p, obs, p === p1)) {
-                    if (p.dest > 0) { obstacles.splice(i, 1); p.score += 5; updateUI(); }
-                    else if (p.shield <= 0) {
-                        p.hp--; obstacles.splice(i, 1);
-                        if (p.hp <= 0) p.alive = false;
-                        updateUI();
-                        if (!p1.alive && !p2.alive) stopGame();
+                if (isRunning && p.alive) {
+                    let pX = (p === p1) ? p.x : p.x + 20; let pY = (p === p1) ? p.y : p.y + 20; let pR = (p === p1) ? p.r : 20;
+                    let cX = Math.max(obs.x, Math.min(pX, obs.x + obs.w)), cY = Math.max(obs.y, Math.min(pY, obs.y + obs.h));
+                    if (Math.sqrt((pX-cX)**2 + (pY-cY)**2) < pR) {
+                        if (invincTimer <= 0) { p.hp--; obstacles.splice(i, 1); if (p.hp <= 0) p.alive = false; updateUI(); if(!p1.alive && !p2.alive) stopGame(); }
                     }
                 }
             });
-            if (obs.x + obs.w < 0) { 
-                obstacles.splice(i, 1); 
-                if(p1.alive) p1.score++; if(p2.alive) p2.score++; 
-                if((p1.score + p2.score) % 20 == 0) gameSpeed += 0.5;
-                updateUI();
-            }
+            if (obs.x + obs.w < 0) { obstacles.splice(i, 1); let s = doubleTimer > 0 ? 2 : 1; if(p1.alive) p1.score += s; if(p2.alive) p2.score += s; updateUI(); }
         });
 
-        // [아이템]
         if (frame % 150 === 0) items.push({ x: 950, y: 150+Math.random()*150, r: 15, t: Math.floor(Math.random()*5)+1 });
         items.forEach((it, i) => {
             it.x -= gameSpeed;
             let cols = ["#FFD700", "#00eaff", "#ff4444", "#9370DB", "#32CD32"];
             ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI*2); ctx.fillStyle = cols[it.t-1]; ctx.fill();
-
             [p1, p2].forEach(p => {
-                if (checkCollision(p, it, p === p1)) {
-                    if (it.t === 1) p.score += 10;
-                    if (it.t === 2) p.shield = 300;
-                    if (it.t === 3) p.hp++;
-                    if (it.t === 4) p.dest = 300;
-                    if (it.t === 5) { p1.hp = 3; p1.alive = true; p2.hp = 3; p2.alive = true; } // 2인 전체부활
+                let pX = (p === p1) ? p.x : p.x + 20; let pY = (p === p1) ? p.y : p.y + 20;
+                if (p.alive && Math.sqrt((pX-it.x)**2 + (pY-it.y)**2) < (p.r || 20) + it.r) {
+                    let s = doubleTimer > 0 ? 20 : 10;
+                    if (it.t === 1) p.score += s; if (it.t === 3) p.hp++;
+                    if (it.t === 5) { p1.hp = 3; p1.alive = true; p2.hp = 3; p2.alive = true; }
                     items.splice(i, 1); updateUI();
                 }
             });
         });
-
         requestAnimationFrame(update);
     }
 
-    function stopGame() {
-        isRunning = false;
-        totalScore += (p1.score + p2.score);
-        localStorage.setItem('myForestScore_2P', totalScore);
-        document.getElementById('finalResults').innerHTML = `P1 점수: ${p1.score} | P2 점수: ${p2.score}<br>합산 점수가 누적되었습니다!`;
-        openScreen('gameOverMenu');
-    }
+    function stopGame() { isRunning = false; totalScore += (p1.score + p2.score); syncData(); openScreen('gameOverMenu'); }
 
-    function reviveGame() {
-        if (totalScore >= 50) {
-            totalScore -= 50;
-            p1.alive = true; p1.hp = 1;
-            p2.alive = true; p2.hp = 1;
-            localStorage.setItem('myForestScore_2P', totalScore);
-            isRunning = true;
-            openScreen(null);
-            updateUI();
-            requestAnimationFrame(update);
-        } else { alert("점수가 부족합니다!"); }
-    }
-
-    // [입력 핸들링]
-    canvas.addEventListener('mousedown', () => { if(isRunning && p1.alive && p1.grounded) p1.dy = -p1.jump; });
+    // [입력 처리: P1(X,Z,C,V) & P2(1,2,3,0)]
     window.addEventListener('keydown', (e) => {
-        if (e.code === 'ArrowUp') {
+        if (!isRunning) return;
+        const k = e.key.toLowerCase();
+        
+        // P1 아이템
+        if (k === 'x' && inventory.invinc > 0) { inventory.invinc--; invincTimer = 1800; syncData(); }
+        if (k === 'z' && inventory.double > 0) { inventory.double--; doubleTimer = 600; syncData(); }
+        if (k === 'c' && inventory.wing > 0) { inventory.wing--; wingTimer = 1200; syncData(); }
+        if (k === 'v' && inventory.life > 0) { inventory.life--; p1.hp += 3; syncData(); updateUI(); }
+
+        // P2 아이템 (새로 추가)
+        if (k === '1' && inventory.invinc > 0) { inventory.invinc--; invincTimer = 1800; syncData(); }
+        if (k === '2' && inventory.double > 0) { inventory.double--; doubleTimer = 600; syncData(); }
+        if (k === '3' && inventory.wing > 0) { inventory.wing--; wingTimer = 1200; syncData(); }
+        if (k === '0' && inventory.life > 0) { inventory.life--; p2.hp += 3; syncData(); updateUI(); }
+
+        // P2 점프
+        if (e.code === 'ArrowUp' && p2.alive) {
             e.preventDefault();
-            if(isRunning && p2.alive && p2.grounded) p2.dy = -p2.jump;
+            if (p2.grounded) { p2.dy = -p2.jump; p2.jCnt = 1; }
+            else if (wingTimer > 0 && p2.jCnt < 2) { p2.dy = -p2.jump; p2.jCnt = 2; }
         }
     });
 
+    canvas.addEventListener('mousedown', () => { 
+        if (isRunning && p1.alive) {
+            if (p1.grounded) { p1.dy = -p1.jump; p1.jCnt = 1; }
+            else if (wingTimer > 0 && p1.jCnt < 2) { p1.dy = -p1.jump; p1.jCnt = 2; }
+        }
+    });
 </script>
 </body>
 </html>
